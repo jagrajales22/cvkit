@@ -193,3 +193,106 @@ test('R5.7 renders without crashing on a profile that has only identity', () => 
   assert.match(html, /Sparse Person/);
   cleanup(dir);
 });
+
+/** One degree and four certifications, tagged like a real profile. */
+function education() {
+  return {
+    ...minimal(),
+    'education.yml': `
+education:
+  - { id: DEG, kind: degree, credential: B.Eng. Electronics, institution: Uni, start: "2006", end: "2011" }
+  - { id: C-qa, kind: certification, credential: ISTQB Foundation, institution: iSQI, end: "2017", tags: [quality] }
+  - { id: C-ai, kind: certification, credential: Model-based Testing, institution: edX, end: "2021", tags: [quality, ai] }
+  - { id: C-lead, kind: certification, credential: Coaching for Managers, institution: CCB, end: "2015", tags: [leadership] }
+  - { id: C-old, kind: course, credential: Construction Supervision, institution: CCB, end: "2016", tags: [earlier] }
+`
+  };
+}
+
+test('R4.6 budget.certifications caps certifications, never degrees, and records the cut', () => {
+  const dir = fixture(education());
+  const s = selectSections(loadProfile(dir), target({ prefer: ['ai'], budget: { certifications: 1 } }));
+  assert.deepEqual(s.degrees.map((e) => e.id), ['DEG']);
+  assert.deepEqual(s.certifications.map((e) => e.id), ['C-ai'], 'the preferred-tag certification should win the one slot');
+  assert.equal(s.dropped.certifications.length, 3);
+  for (const d of s.dropped.certifications) {
+    assert.equal(d.reason, 'budget');
+    assert.equal(d.limit, 1);
+  }
+  cleanup(dir);
+});
+
+test('R4.7 exclude tags and force_exclude remove certifications; force_include keeps one past both', () => {
+  const dir = fixture(education());
+  const s = selectSections(loadProfile(dir), target({
+    exclude: ['earlier', 'quality'],
+    force_exclude: ['C-lead'],
+    force_include: ['C-qa'],
+    budget: { certifications: 0 }
+  }));
+  assert.deepEqual(s.certifications.map((e) => e.id), ['C-qa'], 'force_include outranks exclude tags and the budget');
+  const reasons = Object.fromEntries(s.dropped.certifications.map((d) => [d.id, d.reason]));
+  assert.deepEqual(reasons, { 'C-ai': 'excluded tag', 'C-lead': 'force_exclude', 'C-old': 'excluded tag' });
+  cleanup(dir);
+});
+
+test('R4.8 with no certification rules every entry prints, in profile order', () => {
+  const dir = fixture(education());
+  const profile = loadProfile(dir);
+  const html = renderHTML(profile, target(), select(profile, target()));
+  const order = ['ISTQB Foundation', 'Model-based Testing', 'Coaching for Managers', 'Construction Supervision']
+    .map((c) => html.indexOf(c));
+  assert.ok(order.every((i) => i > 0), `a certification went missing: ${JSON.stringify(order)}`);
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'certifications must keep profile order');
+  cleanup(dir);
+});
+
+test('R5.8 an excluded certification does not reach the page', () => {
+  const dir = fixture(education());
+  const profile = loadProfile(dir);
+  const t = target({ exclude: ['earlier'], force_exclude: ['C-lead'] });
+  const html = renderHTML(profile, t, select(profile, t));
+  assert.doesNotMatch(html, /Construction Supervision/);
+  assert.doesNotMatch(html, /Coaching for Managers/);
+  assert.match(html, /ISTQB Foundation/);
+  assert.match(html, /B\.Eng\. Electronics/, 'degrees always print');
+  cleanup(dir);
+});
+
+test('R5.9 certification url becomes an escaped link; credential_id prints only when asked', () => {
+  const dir = fixture({
+    ...minimal(),
+    'education.yml': `
+education:
+  - id: C-1
+    kind: certification
+    credential: "Testing <Advanced>"
+    institution: edX
+    end: "2021"
+    url: 'https://example.org/verify?a=1&b="2"'
+    credential_id: ABC-123
+  - id: C-2
+    kind: certification
+    credential: Not a link
+    url: "javascript:alert(1)"
+`
+  });
+  const profile = loadProfile(dir);
+  const plain = renderHTML(profile, target(), select(profile, target()));
+  assert.match(plain, /<a href="https:\/\/example\.org\/verify\?a=1&amp;b=&quot;2&quot;">Testing &lt;Advanced&gt;<\/a>/);
+  assert.doesNotMatch(plain, /ABC-123/, 'credential ids stay off the page unless the target asks');
+  assert.doesNotMatch(plain, /javascript:/, 'only http(s) urls become links');
+  const withIds = renderHTML(profile, target({ credential_ids: true }), select(profile, target()));
+  assert.match(withIds, /edX, 2021, ID ABC-123/);
+  cleanup(dir);
+});
+
+test('R5.10 no empty Certifications line when the target leaves none', () => {
+  const dir = fixture(education());
+  const profile = loadProfile(dir);
+  const t = target({ budget: { certifications: 0 } });
+  const html = renderHTML(profile, t, select(profile, t));
+  assert.doesNotMatch(html, /Certifications:/);
+  assert.match(html, /<h2>Education<\/h2>/);
+  cleanup(dir);
+});

@@ -76,6 +76,8 @@ target:
   budget: { atoms_total: 10, atoms_per_role: 6, pages: 2 }
 ```
 
+The same `prefer`, `exclude`, `force_include` and `force_exclude` also choose certifications and courses (`education` entries that are not degrees), and `budget.certifications` caps how many print. Degrees always print. A certification with an `http(s)` `url` renders as a link; its `credential_id` prints only when the target sets `credential_ids: true`.
+
 ## What the commands do
 
 ### `check`

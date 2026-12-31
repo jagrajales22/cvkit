@@ -80,6 +80,7 @@ function cmdBuild() {
       summary: sections.summary?.id,
       skills: sections.skills.map((s) => s.id),
       projects: sections.projects.map((p) => p.id),
+      certifications: sections.certifications.map((c) => c.id),
       dropped: sections.dropped,
       limits: sections.limits
     },
@@ -94,7 +95,12 @@ function cmdBuild() {
   if (unverified.length) {
     say(`${C.yellow}  ${unverified.length} selected atoms are not verified:${C.off} ${unverified.map((a) => a.id).join(', ')}`);
   }
-  for (const [kind, list] of Object.entries(sections.dropped)) {
+  for (const [kind, all] of Object.entries(sections.dropped)) {
+    const list = all.filter((d) => !d.reason || d.reason === 'budget');
+    const ruled = all.filter((d) => d.reason && d.reason !== 'budget');
+    if (ruled.length) {
+      say(`${C.dim}  ${ruled.length} ${kind} left out by the target: ${ruled.map((d) => `${d.id} (${d.reason})`).join(', ')}${C.off}`);
+    }
     if (!list.length) continue;
     say(`${C.yellow}  ${list.length} ${kind} cut by budget (limit ${sections.limits[kind]}):${C.off} ${list.map((d) => d.id).join(', ')}`);
     say(`${C.dim}  (budget.${kind === 'skills' ? 'skill_groups' : kind} in the target; not affected by --strict)${C.off}`);
