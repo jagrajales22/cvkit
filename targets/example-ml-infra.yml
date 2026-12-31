@@ -27,7 +27,8 @@ target:
     atoms_total: 10
     atoms_per_role: 6
     pages: 2
+    # certifications: 3   # cap on certifications and courses; degrees always print
 
-  # Pin or drop specific ids regardless of score.
+  # Pin or drop specific ids regardless of score. Works for atom and education ids.
   force_include: []
   force_exclude: []

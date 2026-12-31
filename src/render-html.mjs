@@ -10,6 +10,16 @@ function fmtDate(d) {
   return m ? `${MONTHS[+m - 1]} ${y}` : y;
 }
 const range = (a, b) => `${fmtDate(a)} – ${fmtDate(b)}`;
+const attr = (s = '') => esc(s).replace(/"/g, '&quot;');
+
+/** "Name (Issuer, 2021)", linked when the entry has an http(s) url; the id only when the target asks. */
+function certLine(e, target) {
+  const linkable = /^https?:\/\//i.test(e.url ?? '');
+  const name = linkable ? `<a href="${attr(e.url)}">${esc(e.credential)}</a>` : esc(e.credential);
+  const meta = [e.institution, e.end, target.credential_ids && e.credential_id ? `ID ${e.credential_id}` : '']
+    .filter(Boolean).map(esc).join(', ');
+  return meta ? `${name} (${meta})` : name;
+}
 
 /**
  * One template, one column, no tables, real headings — parser-safe by construction.
@@ -24,7 +34,7 @@ export function renderHTML(profile, target, selection, sections) {
     byRole.get(atom.role).push(atom);
   }
 
-  const { headline, summary, skills, projects } = sections ?? selectSections(profile, target);
+  const { headline, summary, skills, projects, degrees = [], certifications = [] } = sections ?? selectSections(profile, target);
 
   const links = Object.values(identity.links ?? {}).map(esc).join(' &middot; ');
 
@@ -100,9 +110,9 @@ ${skills.length ? `<h2>Core Expertise</h2>\n${skills.map((s) => `<p class="skill
 <h2>Professional Experience</h2>
 ${roleBlocks}
 
-${profile.education?.length ? `<h2>Education &amp; Certifications</h2>
-${profile.education.filter((e) => e.kind === 'degree').map((e) => `<p class="skill"><b>${esc(e.credential)}</b><br>${esc(e.institution)}${e.end ? `, ${esc(e.start ?? '')}${e.start ? '–' : ''}${esc(e.end)}` : ''}</p>`).join('\n')}
-<p class="skill"><b>Certifications:</b> ${profile.education.filter((e) => e.kind !== 'degree').map((e) => `${esc(e.credential)}${e.institution ? ` (${esc(e.institution)}${e.end ? `, ${esc(e.end)}` : ''})` : ''}`).join(' &middot; ')}</p>` : ''}
+${degrees.length || certifications.length ? `<h2>Education${certifications.length ? ' &amp; Certifications' : ''}</h2>
+${degrees.map((e) => `<p class="skill"><b>${esc(e.credential)}</b><br>${esc(e.institution)}${e.end ? `, ${esc(e.start ?? '')}${e.start ? '–' : ''}${esc(e.end)}` : ''}</p>`).join('\n')}
+${certifications.length ? `<p class="skill"><b>Certifications:</b> ${certifications.map((e) => certLine(e, target)).join(' &middot; ')}</p>` : ''}` : ''}
 
 ${projects.length ? `<h2>Selected Projects</h2>\n${projects.map((p) => `<p class="skill"><b>${esc(p.name)}:</b> ${esc(p.text)}</p>`).join('\n')}` : ''}
 

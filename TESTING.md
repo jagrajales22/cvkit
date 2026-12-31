@@ -4,7 +4,7 @@
 npm test
 ```
 
-29 tests, no dependencies — Node's built-in runner.
+35 tests, no dependencies — Node's built-in runner.
 
 ## Why risk-based
 
@@ -46,15 +46,20 @@ Files merge rather than overwrite. Duplicate ids, dangling references and schema
 violations are errors. Orphan evidence is reported. A clean profile produces
 zero findings. Validation works from any working directory.
 
-**R4 — budgets (5 tests)**
+**R4 — budgets (8 tests)**
 `atoms_total` and `atoms_per_role` enforced. Pinned overflow reported. Every drop
 carries a reason. Section cuts recorded with the limit that caused them.
+`budget.certifications` caps certifications but never degrees; exclude tags and
+`force_exclude` remove them, `force_include` keeps one past both; with no rules,
+every entry prints in profile order.
 
-**R5 — rendering (7 tests)**
+**R5 — rendering (10 tests)**
 HTML-significant characters escaped. Apostrophes survive. Reverse-chronological
 order with current roles first. Empty roles do not render. `work_authorization`
 reaches the page. Keyword gaps list only genuinely absent terms. A profile with
-nothing but an identity still renders.
+nothing but an identity still renders. Excluded certifications stay off the page.
+Certification urls render as escaped links, only for http(s); credential ids print
+only on request. No empty Certifications line.
 
 ## Defects this found
 

@@ -30,7 +30,10 @@ Specifically:
 2. **Write the target file**, `targets/<company>-<role>.yml`:
    - `keywords` — their vocabulary, verbatim. Not synonyms, not your paraphrase.
    - `prefer` / `exclude` — tags that exist in the profile. Check first; don't invent tags.
-   - `budget` — `atoms_total` around 12–16 for two pages, `atoms_per_role` 5–7.
+   - `budget` — `atoms_total` around 12–16 for two pages, `atoms_per_role` 5–7,
+     and `certifications` if older or off-topic certificates crowd the line.
+   - `force_exclude` — also takes certification ids, to keep one off this CV without
+     deleting it from the profile.
    - `headline` / `summary` — ids from the profile, or omit to let tag matching pick.
 
 3. **Build twice**:

@@ -134,7 +134,9 @@
           "start": { "type": "string" },
           "end": { "type": "string" },
           "kind": { "enum": ["degree", "certification", "course"], "default": "degree" },
-          "tags": { "$ref": "#/$defs/tags" }
+          "url": { "type": "string", "description": "Where anyone can verify the credential. Rendered as a link on the name." },
+          "credential_id": { "type": "string", "description": "Licence or certificate number. Printed only when the target sets credential_ids: true." },
+          "tags": { "$ref": "#/$defs/tags", "description": "Matched against the target's prefer and exclude, as atoms are." }
         }
       }
     },

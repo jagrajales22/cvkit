@@ -139,7 +139,8 @@ export function rankTagged(items, target) {
 }
 
 /**
- * Everything outside the experience bullets: headline, summary, skills, projects.
+ * Everything outside the experience bullets: headline, summary, skills, projects,
+ * education.
  * Verification never applies here — these carry no evidence — so --strict does not
  * affect them. They are cut by budget alone, which is why the build has to say so.
  */
@@ -157,6 +158,8 @@ export function selectSections(profile, target) {
 
   const skills = cut('skills', limits.skills);
   const projects = cut('projects', limits.projects);
+  const certs = selectCertifications(profile, target);
+  limits.certifications = certs.limit;
 
   return {
     headline: (profile.headlines ?? []).find((h) => h.id === target.headline)
@@ -165,7 +168,51 @@ export function selectSections(profile, target) {
       ?? pickTagged(profile.summaries, target, 1)[0],
     skills: skills.kept,
     projects: projects.kept,
-    dropped: { skills: skills.dropped, projects: projects.dropped },
+    degrees: certs.degrees,
+    certifications: certs.kept,
+    dropped: { skills: skills.dropped, projects: projects.dropped, certifications: certs.dropped },
     limits
+  };
+}
+
+const isDegree = (e) => (e.kind ?? 'degree') === 'degree';
+
+/**
+ * Education entries for one target. Degrees always print. Certifications and courses
+ * follow the same rules as atoms, minus evidence: `force_exclude` and the target's
+ * `exclude` tags remove them, `force_include` keeps them past both and past the
+ * budget, and `budget.certifications` caps the rest after ranking by `prefer` tags.
+ *
+ * With none of those set, every entry prints, as before. Survivors keep the order
+ * they have in the profile, so the line reads the way the owner wrote it.
+ */
+export function selectCertifications(profile, target) {
+  const education = profile.education ?? [];
+  const limit = target.budget?.certifications ?? Infinity;
+  const excludeTags = (target.exclude ?? []).map((t) => t.toLowerCase());
+  const forceIn = new Set(target.force_include ?? []);
+  const forceOut = new Set(target.force_exclude ?? []);
+  const dropped = [];
+
+  const candidates = education.filter((e) => {
+    if (isDegree(e)) return false;
+    if (forceIn.has(e.id)) return true;
+    if (forceOut.has(e.id)) { dropped.push({ id: e.id, reason: 'force_exclude' }); return false; }
+    const tags = (e.tags ?? []).map((t) => t.toLowerCase());
+    if (excludeTags.some((t) => tags.includes(t))) { dropped.push({ id: e.id, reason: 'excluded tag' }); return false; }
+    return true;
+  });
+
+  const forced = candidates.filter((e) => forceIn.has(e.id));
+  const ranked = rankTagged(candidates.filter((e) => !forceIn.has(e.id)), target);
+  const room = Math.max(0, limit - forced.length);
+  const keep = new Set([...forced, ...ranked.slice(0, room).map((x) => x.item)]);
+  for (const x of ranked.slice(room)) dropped.push({ id: x.item.id, score: x.score, limit, reason: 'budget' });
+
+  return {
+    degrees: education.filter(isDegree),
+    kept: education.filter((e) => keep.has(e)),
+    dropped,
+    limit
   };
 }
